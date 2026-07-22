@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1.0",
+  "id": "guyantools.bilibili-media",
+  "name": "guyantools-bilibili-media",
+  "displayName": "Bilibili Media",
+  "version": "0.1.0",
+  "description": "Parse Bilibili URLs and orchestrate media downloads through GuYanTools host primitives.",
+  "pluginApiVersion": "1.0.0",
+  "hostVersionRange": ">=0.0.5",
+  "trustLevel": "sandboxed",
+  "runtime": "hybrid",
+  "entry": { "ui": "dist/ui/index.html", "worker": "dist/worker/index.js" },
+  "permissions": [
+    "network.fetch",
+    "downloads.manage",
+    "jobs.manage",
+    "files.read",
+    "files.write",
+    "tools.ffmpeg",
+    "media.preview",
+    "media.transcode",
+    "media.tag",
+    "storage.self",
+    "ui.contribute",
+    "observability.logs"
+  ],
+  "capabilities": [
+    {
+      "id": "bilibili.video",
+      "kind": "media-source",
+      "operations": ["resolve", "select-stream", "metadata"],
+      "match": { "hosts": ["bilibili.com", "b23.tv"] }
+    }
+  ],
+  "contributes": {
+    "pages": [{ "id": "bilibili-media", "title": "Bilibili Media", "routePath": "/plugins/bilibili-media" }]
+  }
+}
