@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><title>Bilibili Media</title></head>
+  <body>
+    <main>
+      <h1>Bilibili Media</h1>
+      <input id="url" type="url" placeholder="https://www.bilibili.com/video/BV...">
+      <button id="resolve" type="button">Resolve</button>
+      <pre id="result"></pre>
+    </main>
+    <script type="module">
+      const result = document.querySelector('#result');
+      document.querySelector('#resolve').addEventListener('click', async () => {
+        try {
+          const context = await window.pluginAPI.getContext();
+          result.textContent = JSON.stringify({ context, url: document.querySelector('#url').value }, null, 2);
+        } catch (error) { result.textContent = String(error); }
+      });
+    </script>
+  </body>
+</html>

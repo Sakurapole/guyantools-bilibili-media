@@ -9,7 +9,7 @@
   "hostVersionRange": ">=0.0.5",
   "trustLevel": "sandboxed",
   "runtime": "hybrid",
-  "entry": { "ui": "dist/ui/index.html", "worker": "dist/worker/index.js" },
+  "entry": { "ui": "src/ui/index.html", "worker": "src/worker/index.js" },
   "permissions": [
     "network.fetch",
     "downloads.manage",
