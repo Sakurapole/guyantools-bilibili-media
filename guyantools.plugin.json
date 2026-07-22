@@ -6,10 +6,10 @@
   "version": "0.1.0",
   "description": "Parse Bilibili URLs and orchestrate media downloads through GuYanTools host primitives.",
   "pluginApiVersion": "1.0.0",
-  "hostVersionRange": ">=0.0.5",
+  "hostVersionRange": ">=1.0.0",
   "trustLevel": "sandboxed",
   "runtime": "hybrid",
-  "entry": { "ui": "src/ui/index.html", "worker": "src/worker/index.js" },
+  "entry": { "ui": "dist/index.html", "worker": "dist/worker.js" },
   "permissions": [
     "network.fetch",
     "downloads.manage",
@@ -26,7 +26,7 @@
   ],
   "capabilities": [
     {
-      "id": "bilibili.video",
+      "id": "guyantools.bilibili-media.source",
       "kind": "media-source",
       "operations": ["resolve", "select-stream", "metadata"],
       "match": { "hosts": ["bilibili.com", "b23.tv"] }
