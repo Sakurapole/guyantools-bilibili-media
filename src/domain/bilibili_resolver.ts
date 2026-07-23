@@ -1,5 +1,5 @@
-import type { BilibiliUrl } from './bilibili_url';
-import { parseBilibiliUrl } from './bilibili_url';
+import type { BilibiliUrl } from './bilibili_url.js';
+import { parseBilibiliUrl } from './bilibili_url.js';
 
 export interface HostPluginApi {
   network: { fetch(input: { url: string; headers?: Record<string, string>; followRedirects?: boolean; responseType?: 'json' | 'text' | 'bytes' }): Promise<{ status?: number; body: unknown; finalUrl?: string }> };

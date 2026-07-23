@@ -1,4 +1,4 @@
-import type { BilibiliWorkerRequest } from '../worker';
+import type { BilibiliWorkerRequest } from '../worker.js';
 
 export interface MediaRequestForm {
   url: string;

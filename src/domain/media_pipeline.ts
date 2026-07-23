@@ -1,4 +1,4 @@
-import type { ResolvedBilibiliMedia, ResolvedBilibiliStream } from './bilibili_resolver';
+import type { ResolvedBilibiliMedia, ResolvedBilibiliStream } from './bilibili_resolver.js';
 
 export interface PipelineApi {
   downloads: { direct(input: { url: string; grantId: string; fileName: string }): Promise<string> };

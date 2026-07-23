@@ -1,5 +1,5 @@
-import { BilibiliResolver } from './domain/bilibili_resolver';
-import { runMediaPipeline } from './domain/media_pipeline';
+import { BilibiliResolver } from './domain/bilibili_resolver.js';
+import { runMediaPipeline } from './domain/media_pipeline.js';
 export function createBilibiliWorker(api) {
     const resolver = new BilibiliResolver(api);
     return {

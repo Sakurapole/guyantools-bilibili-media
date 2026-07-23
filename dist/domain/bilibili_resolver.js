@@ -1,4 +1,4 @@
-import { parseBilibiliUrl } from './bilibili_url';
+import { parseBilibiliUrl } from './bilibili_url.js';
 export class BilibiliResolver {
     api;
     constructor(api) {

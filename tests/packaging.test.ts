@@ -19,4 +19,12 @@ describe('plugin Git package', () => {
 
     expect([...trackedFiles]).toEqual(expect.arrayContaining([manifest.entry.ui, manifest.entry.worker]));
   });
+
+  it('emits browser-resolvable JavaScript imports for the file:// UI entrypoint', () => {
+    const ui = readFileSync(path.join(root, 'dist/ui/main.js'), 'utf8');
+    expect(ui).toContain("from '../domain/bilibili_resolver.js'");
+    expect(ui).toContain("from '../domain/media_pipeline.js'");
+    expect(ui).toContain("from './request.js'");
+    expect(ui).not.toMatch(/from ['"]\.\.\/domain\/bilibili_resolver['"]/);
+  });
 });

@@ -1,6 +1,6 @@
-import { BilibiliResolver, type ResolvedBilibiliMedia, type ResolvedBilibiliStream } from '../domain/bilibili_resolver';
-import { runMediaPipeline } from '../domain/media_pipeline';
-import { buildMediaRequest } from './request';
+import { BilibiliResolver, type ResolvedBilibiliMedia, type ResolvedBilibiliStream } from '../domain/bilibili_resolver.js';
+import { runMediaPipeline } from '../domain/media_pipeline.js';
+import { buildMediaRequest } from './request.js';
 
 const api = window.pluginAPI;
 const sourceForm = document.querySelector<HTMLFormElement>('#source-form');
