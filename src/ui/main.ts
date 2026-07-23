@@ -1,6 +1,9 @@
 import { BilibiliResolver, type ResolvedBilibiliMedia, type ResolvedBilibiliStream } from '../domain/bilibili_resolver.js';
+import { BilibiliAuth, SESSION_SECRET_KEY } from '../domain/bilibili_auth.js';
 import { runMediaPipeline } from '../domain/media_pipeline.js';
 import { buildMediaRequest } from './request.js';
+import { MediaSynchronizer } from './media_synchronizer.js';
+import QRCode from 'qrcode';
 
 const api = window.pluginAPI;
 const sourceForm = document.querySelector<HTMLFormElement>('#source-form');
@@ -21,9 +24,18 @@ const downloadButton = document.querySelector<HTMLButtonElement>('#download-butt
 const downloadState = document.querySelector<HTMLElement>('#download-state');
 const streamCount = document.querySelector<HTMLElement>('#stream-count');
 const status = document.querySelector<HTMLElement>('#status');
+const loginStatus = document.querySelector<HTMLElement>('#login-status');
+const loginButton = document.querySelector<HTMLButtonElement>('#login-button');
+const loginDialog = document.querySelector<HTMLElement>('#login-dialog');
+const loginClose = document.querySelector<HTMLButtonElement>('#login-close');
+const loginMessage = document.querySelector<HTMLElement>('#login-message');
+const loginQr = document.querySelector<HTMLImageElement>('#login-qr');
 
 let resolvedMedia: ResolvedBilibiliMedia | undefined;
 let outputGrant: { id: string; rootPath: string } | null = null;
+const auth = api ? new BilibiliAuth(api) : null;
+const synchronizer = videoElement && audioElement ? new MediaSynchronizer(videoElement, audioElement, () => setStatus('音视频同步播放失败，请重新开始预览。', 'error')) : null;
+let loginPollTimer: number | undefined;
 
 function setStatus(message: string, state: 'ready' | 'error' | 'success' = 'ready') {
   if (!status) return;
@@ -48,6 +60,45 @@ function displayError(error: unknown) {
   setStatus(messages[code] ?? code, 'error');
 }
 
+function clearLoginPoll() {
+  if (loginPollTimer !== undefined) window.clearInterval(loginPollTimer);
+  loginPollTimer = undefined;
+}
+
+function renderLogin(statusValue: 'logged-out' | 'waiting' | 'scanned' | 'logged-in' | 'expired' | 'error') {
+  if (loginStatus) loginStatus.textContent = statusValue === 'logged-in' ? '已登录，会员质量可用' : statusValue === 'scanned' ? '已扫码，请在手机确认' : statusValue === 'waiting' ? '等待扫码' : statusValue === 'expired' ? '二维码已过期' : '未登录';
+  if (loginButton) loginButton.textContent = statusValue === 'logged-in' ? '退出登录' : '登录';
+  if (loginMessage) loginMessage.textContent = statusValue === 'scanned' ? '已扫码，请在手机客户端确认登录。' : statusValue === 'expired' ? '二维码已过期，请关闭后重新登录。' : '使用 B 站手机客户端扫描二维码以解锁登录后可用的音视频质量。';
+}
+
+async function credentialFor(url: string) {
+  if (!auth || (await auth.getStatus()).status !== 'logged-in') return undefined;
+  return { secretKey: SESSION_SECRET_KEY, allowedOrigins: [new URL(url).origin] };
+}
+
+async function beginLogin() {
+  if (!auth || !loginDialog || !loginQr) return;
+  clearLoginPoll();
+  try {
+    const qr = await auth.start();
+    loginQr.src = await QRCode.toDataURL(qr.url, { width: 190, margin: 1 });
+    loginDialog.hidden = false;
+    renderLogin('waiting');
+    loginPollTimer = window.setInterval(() => {
+      void auth.poll(qr.key).then(state => {
+        renderLogin(state.status);
+        if (state.status === 'logged-in' || state.status === 'expired' || state.status === 'error') {
+          clearLoginPoll();
+          if (state.status === 'logged-in') {
+            loginDialog.hidden = true;
+            setStatus('登录成功，重新解析视频即可获取可用的更高质量。', 'success');
+          }
+        }
+      }).catch(displayError);
+    }, 2_000);
+  } catch (error) { displayError(error); }
+}
+
 function streamLabel(stream: ResolvedBilibiliStream) {
   if (stream.kind === 'audio') return `${stream.quality ?? '音频'}${stream.bitrate ? ` · ${Math.round(stream.bitrate / 1000)} kbps` : ''}`;
   return `${stream.quality ?? '视频'}${stream.width && stream.height ? ` · ${stream.width}×${stream.height}` : ''}`;
@@ -59,12 +110,23 @@ async function updatePreview() {
   const audio = resolvedMedia.streams.find(stream => stream.id === audioQuality.value && stream.kind === 'audio');
   if (!video || !audio) return;
   try {
+    const resumeAt = videoElement.currentTime;
+    const shouldResume = !videoElement.paused || !audioElement.paused;
+    videoElement.pause();
+    audioElement.pause();
     const [videoPreview, audioPreview] = await Promise.all([
-      api.media.preview(video.url, video.mimeType, { Referer: 'https://www.bilibili.com/' }),
-      api.media.preview(audio.url, audio.mimeType, { Referer: 'https://www.bilibili.com/' }),
+      api.media.preview(video.url, video.mimeType, { Referer: 'https://www.bilibili.com/' }, await credentialFor(video.url)),
+      api.media.preview(audio.url, audio.mimeType, { Referer: 'https://www.bilibili.com/' }, await credentialFor(audio.url)),
     ]);
     videoElement.src = videoPreview.url;
     audioElement.src = audioPreview.url;
+    await Promise.all([
+      new Promise<void>(resolve => videoElement.addEventListener('loadedmetadata', () => resolve(), { once: true })),
+      new Promise<void>(resolve => audioElement.addEventListener('loadedmetadata', () => resolve(), { once: true })),
+    ]);
+    videoElement.currentTime = Math.min(resumeAt, Number.isFinite(videoElement.duration) ? videoElement.duration : resumeAt);
+    audioElement.currentTime = Math.min(resumeAt, Number.isFinite(audioElement.duration) ? audioElement.duration : resumeAt);
+    if (shouldResume) await videoElement.play();
   } catch (error) {
     displayError(error);
   }
@@ -111,6 +173,21 @@ sourceForm?.addEventListener('submit', async event => {
     setStatus('解析完成，可以预览或开始下载。', 'success');
   } catch (error) { displayError(error); }
 });
+
+loginButton?.addEventListener('click', async () => {
+  if (!auth) return;
+  if ((await auth.getStatus()).status === 'logged-in') {
+    clearLoginPoll();
+    await auth.logout();
+    renderLogin('logged-out');
+    setStatus('已退出 B 站登录。', 'success');
+    return;
+  }
+  await beginLogin();
+});
+loginClose?.addEventListener('click', () => { clearLoginPoll(); if (loginDialog) loginDialog.hidden = true; });
+void auth?.getStatus().then(state => renderLogin(state.status));
+window.addEventListener('beforeunload', () => { clearLoginPoll(); synchronizer?.dispose(); });
 
 videoQuality?.addEventListener('change', () => void updatePreview());
 audioQuality?.addEventListener('change', () => void updatePreview());

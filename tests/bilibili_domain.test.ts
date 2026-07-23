@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseBilibiliUrl } from '../src/domain/bilibili_url';
 import { BilibiliResolver } from '../src/domain/bilibili_resolver';
 
@@ -103,5 +103,22 @@ describe('Bilibili resolver', () => {
     };
 
     await expect(new BilibiliResolver(api).resolve('https://www.bilibili.com/video/BV1ab411c7mD')).rejects.toThrow('BILIBILI_AUTH_REQUIRED');
+  });
+
+  it('uses the encrypted Bilibili session reference for API stream resolution', async () => {
+    const fetch = vi.fn(async ({ url }: { url: string }) => url.includes('/view?')
+      ? { body: { code: 0, data: { title: 'Member video', pages: [{ page: 1, cid: 1 }] } } }
+      : { body: { code: 0, data: { dash: { video: [{ id: 120, baseUrl: 'https://cdn.example/video.m4s' }], audio: [{ id: 30280, baseUrl: 'https://cdn.example/audio.m4s' }] } } } });
+    const api = {
+      network: { fetch },
+      secrets: { get: vi.fn(async () => 'SESSDATA=member'), delete: vi.fn() },
+      logger: { info: vi.fn(async () => undefined) },
+    };
+
+    await new BilibiliResolver(api).resolve('BV1ab411c7mD');
+
+    expect(fetch).toHaveBeenCalledWith(expect.objectContaining({
+      credential: { secretKey: 'bilibili.session', allowedOrigins: ['https://api.bilibili.com'] },
+    }));
   });
 });

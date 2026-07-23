@@ -3,7 +3,7 @@
   "id": "guyantools.bilibili-media",
   "name": "guyantools-bilibili-media",
   "displayName": "Bilibili Media",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Parse Bilibili URLs and orchestrate media downloads through GuYanTools host primitives.",
   "pluginApiVersion": "1.0.0",
   "hostVersionRange": ">=1.0.0",
@@ -22,6 +22,7 @@
     "media.tag",
     "system.dialog",
     "storage.self",
+    "secrets.self",
     "ui.contribute",
     "observability.logs"
   ],

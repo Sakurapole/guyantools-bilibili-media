@@ -1,9 +1,11 @@
 import type { BilibiliUrl } from './bilibili_url.js';
 import { parseBilibiliUrl } from './bilibili_url.js';
+import { SESSION_SECRET_KEY } from './bilibili_auth.js';
 
 export interface HostPluginApi {
-  network: { fetch(input: { url: string; headers?: Record<string, string>; followRedirects?: boolean; responseType?: 'json' | 'text' | 'bytes' }): Promise<{ status?: number; body: unknown; finalUrl?: string }> };
+  network: { fetch(input: { url: string; headers?: Record<string, string>; followRedirects?: boolean; responseType?: 'json' | 'text' | 'bytes'; credential?: { secretKey: string; allowedOrigins: string[] } }): Promise<{ status?: number; body: unknown; finalUrl?: string }> };
   logger: { info(message: string, meta?: unknown): Promise<void> };
+  secrets?: { get(key: string): Promise<string | null>; delete(key: string): Promise<void> };
 }
 
 export interface ResolvedBilibiliStream {
@@ -28,6 +30,11 @@ export interface ResolvedBilibiliMedia {
 export class BilibiliResolver {
   constructor(private readonly api: HostPluginApi) {}
 
+  private async credential() {
+    const session = await this.api.secrets?.get(SESSION_SECRET_KEY);
+    return session ? { secretKey: SESSION_SECRET_KEY, allowedOrigins: ['https://api.bilibili.com'] } : undefined;
+  }
+
   async resolve(input: string): Promise<ResolvedBilibiliMedia> {
     let source = parseBilibiliUrl(input);
     if (source.kind === 'short') {
@@ -38,7 +45,8 @@ export class BilibiliResolver {
     if (source.kind !== 'video') throw new Error('BILIBILI_URL_INVALID');
     const identity = source.bvid ? `bvid=${encodeURIComponent(source.bvid)}` : `aid=${encodeURIComponent(source.aid ?? '')}`;
     const headers = { Referer: 'https://www.bilibili.com/' };
-    const response = await this.api.network.fetch({ url: `https://api.bilibili.com/x/web-interface/view?${identity}`, headers, responseType: 'json' });
+    const credential = await this.credential();
+    const response = await this.api.network.fetch({ url: `https://api.bilibili.com/x/web-interface/view?${identity}`, headers, responseType: 'json', credential });
     const payload = response.body as { code?: number; message?: string; data?: {
       bvid?: string;
       aid?: number;
@@ -50,7 +58,10 @@ export class BilibiliResolver {
       durl?: Array<Record<string, unknown>>;
     } } | undefined;
     if (!payload || payload.code !== 0 || !payload.data) {
-      if (payload?.code === -101 || /登录|login|auth/i.test(payload?.message ?? '')) throw new Error('BILIBILI_AUTH_REQUIRED');
+      if (payload?.code === -101 || /登录|login|auth/i.test(payload?.message ?? '')) {
+        if (credential) await this.api.secrets?.delete(SESSION_SECRET_KEY);
+        throw new Error('BILIBILI_AUTH_REQUIRED');
+      }
       throw new Error('BILIBILI_API_ERROR');
     }
 
@@ -88,6 +99,7 @@ export class BilibiliResolver {
         url: `https://api.bilibili.com/x/player/playurl?${identity}&cid=${page.cid}&qn=127&fnval=4048&fourk=1`,
         headers,
         responseType: 'json',
+        credential,
       });
       const playPayload = playUrl.body as { code?: number; data?: { dash?: { video?: Array<Record<string, unknown>>; audio?: Array<Record<string, unknown>> }; durl?: Array<Record<string, unknown>> } } | undefined;
       const playerStreams = collectStreams(playPayload?.data);

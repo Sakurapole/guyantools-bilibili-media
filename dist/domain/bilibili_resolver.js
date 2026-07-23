@@ -1,8 +1,13 @@
 import { parseBilibiliUrl } from './bilibili_url.js';
+import { SESSION_SECRET_KEY } from './bilibili_auth.js';
 export class BilibiliResolver {
     api;
     constructor(api) {
         this.api = api;
+    }
+    async credential() {
+        const session = await this.api.secrets?.get(SESSION_SECRET_KEY);
+        return session ? { secretKey: SESSION_SECRET_KEY, allowedOrigins: ['https://api.bilibili.com'] } : undefined;
     }
     async resolve(input) {
         let source = parseBilibiliUrl(input);
@@ -16,11 +21,15 @@ export class BilibiliResolver {
             throw new Error('BILIBILI_URL_INVALID');
         const identity = source.bvid ? `bvid=${encodeURIComponent(source.bvid)}` : `aid=${encodeURIComponent(source.aid ?? '')}`;
         const headers = { Referer: 'https://www.bilibili.com/' };
-        const response = await this.api.network.fetch({ url: `https://api.bilibili.com/x/web-interface/view?${identity}`, headers, responseType: 'json' });
+        const credential = await this.credential();
+        const response = await this.api.network.fetch({ url: `https://api.bilibili.com/x/web-interface/view?${identity}`, headers, responseType: 'json', credential });
         const payload = response.body;
         if (!payload || payload.code !== 0 || !payload.data) {
-            if (payload?.code === -101 || /登录|login|auth/i.test(payload?.message ?? ''))
+            if (payload?.code === -101 || /登录|login|auth/i.test(payload?.message ?? '')) {
+                if (credential)
+                    await this.api.secrets?.delete(SESSION_SECRET_KEY);
                 throw new Error('BILIBILI_AUTH_REQUIRED');
+            }
             throw new Error('BILIBILI_API_ERROR');
         }
         const qualityLabel = (id, kind) => {
@@ -61,6 +70,7 @@ export class BilibiliResolver {
                 url: `https://api.bilibili.com/x/player/playurl?${identity}&cid=${page.cid}&qn=127&fnval=4048&fourk=1`,
                 headers,
                 responseType: 'json',
+                credential,
             });
             const playPayload = playUrl.body;
             const playerStreams = collectStreams(playPayload?.data);

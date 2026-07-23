@@ -15,11 +15,12 @@ declare global {
         update(id: string, input: unknown): Promise<unknown>;
       };
       media: {
-        preview(url: string, mimeType?: string, headers?: Record<string, string>): Promise<{ id: string; url: string; mimeType?: string; expiresAt: string }>;
+        preview(url: string, mimeType?: string, headers?: Record<string, string>, credential?: { secretKey: string; allowedOrigins: string[] }): Promise<{ id: string; url: string; mimeType?: string; expiresAt: string }>;
         transcode(input: { inputGrantId: string; inputPath: string; outputGrantId: string; outputPath: string; options?: { audioCodec?: string; videoCodec?: string; format?: string; additionalInputPaths?: string[] } }): Promise<string>;
         writeTags(grantId: string, targetPath: string, tags: Record<string, string | undefined>): Promise<string>;
       };
       logger: { info(message: string, meta?: unknown): Promise<void> };
+      secrets: { get(key: string): Promise<string | null>; set(key: string, value: string): Promise<void>; delete(key: string): Promise<void> };
     };
   }
 }
