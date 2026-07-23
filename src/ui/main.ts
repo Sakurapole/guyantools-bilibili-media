@@ -60,8 +60,8 @@ async function updatePreview() {
   if (!video || !audio) return;
   try {
     const [videoPreview, audioPreview] = await Promise.all([
-      api.media.preview(video.url, video.mimeType),
-      api.media.preview(audio.url, audio.mimeType),
+      api.media.preview(video.url, video.mimeType, { Referer: 'https://www.bilibili.com/' }),
+      api.media.preview(audio.url, audio.mimeType, { Referer: 'https://www.bilibili.com/' }),
     ]);
     videoElement.src = videoPreview.url;
     audioElement.src = audioPreview.url;

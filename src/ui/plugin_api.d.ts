@@ -15,7 +15,7 @@ declare global {
         update(id: string, input: unknown): Promise<unknown>;
       };
       media: {
-        preview(url: string, mimeType?: string): Promise<{ id: string; url: string; mimeType?: string; expiresAt: string }>;
+        preview(url: string, mimeType?: string, headers?: Record<string, string>): Promise<{ id: string; url: string; mimeType?: string; expiresAt: string }>;
         transcode(input: { inputGrantId: string; inputPath: string; outputGrantId: string; outputPath: string; options?: { audioCodec?: string; videoCodec?: string; format?: string; additionalInputPaths?: string[] } }): Promise<string>;
         writeTags(grantId: string, targetPath: string, tags: Record<string, string | undefined>): Promise<string>;
       };
