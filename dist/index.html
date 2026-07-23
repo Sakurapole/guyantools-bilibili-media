@@ -1,33 +1,90 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Bilibili Media</title>
     <style>
-      :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101216; color: #f3f4f6; }
-      body { margin: 0; padding: 24px; }
-      main { max-width: 720px; margin: 0 auto; }
-      form { display: grid; gap: 12px; }
-      label { display: grid; gap: 6px; font-size: 13px; color: #c5cad3; }
-      input, textarea, button { font: inherit; border: 1px solid #3a404c; border-radius: 6px; padding: 9px 10px; background: #181b21; color: inherit; }
-      button { cursor: pointer; background: #2d6cdf; border-color: #2d6cdf; }
-      #status { min-height: 20px; margin-top: 16px; color: #9aa4b2; }
-      #status[data-state="error"] { color: #f28b82; }
+      :root { color-scheme: dark; font-family: Inter, "Segoe UI", system-ui, sans-serif; background: #0d1117; color: #f5f7fb; --line: #263241; --muted: #8d9aaa; --accent: #25b7f3; --accent-strong: #138bd1; --surface: #151d27; --surface-2: #101720; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-width: 760px; background: radial-gradient(circle at 15% 0%, rgba(37,183,243,.12), transparent 32rem), #0d1117; }
+      button, input, select { font: inherit; }
+      button { border: 1px solid var(--line); border-radius: 6px; background: #1a2632; color: inherit; padding: 9px 14px; cursor: pointer; transition: background .18s ease, border-color .18s ease, transform .18s ease; }
+      button:hover { background: #223446; border-color: #3e6075; }
+      button:active { transform: translateY(1px); }
+      button.primary { background: var(--accent-strong); border-color: var(--accent); font-weight: 700; }
+      button.primary:hover { background: #1b9fdf; }
+      button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+      input, select { width: 100%; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: inherit; padding: 10px 11px; outline: none; }
+      input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(37,183,243,.14); }
+      main { max-width: 1360px; margin: 0 auto; padding: 24px 28px 32px; }
+      .topbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+      h1 { margin: 0; font-size: 23px; letter-spacing: .01em; }
+      .subtitle { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+      .source-form { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-bottom: 18px; }
+      .source-form input { min-width: 0; }
+      .workspace { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, .85fr); gap: 18px; align-items: start; }
+      .preview-panel, .control-panel { border: 1px solid var(--line); background: rgba(21,29,39,.9); }
+      .preview-panel { min-height: 520px; padding: 18px; }
+      .control-panel { padding: 18px; }
+      .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+      .panel-heading h2 { margin: 0; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; }
+      .eyebrow { color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+      .empty { display: grid; place-items: center; min-height: 444px; border: 1px dashed #334355; color: var(--muted); text-align: center; padding: 28px; }
+      .empty strong { display: block; color: #dbe4ee; margin-bottom: 6px; }
+      .media-card { display: grid; gap: 16px; }
+      .media-title { margin: 0; font-size: 20px; line-height: 1.35; }
+      .media-meta { color: var(--muted); font-size: 13px; }
+      .video-preview { width: 100%; aspect-ratio: 16 / 9; background: #070a0e; border: 1px solid #253445; object-fit: contain; }
+      .audio-preview { width: 100%; }
+      .preview-note { color: var(--muted); font-size: 12px; line-height: 1.5; }
+      .field { display: grid; gap: 7px; margin-bottom: 14px; }
+      .field label { font-size: 12px; color: #b8c4d1; }
+      .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .choice { border: 1px solid var(--line); padding: 10px 12px; border-radius: 6px; cursor: pointer; color: #b8c4d1; }
+      .choice:has(input:checked) { border-color: var(--accent); color: #eaf8ff; background: rgba(37,183,243,.1); }
+      .choice input { width: auto; margin-right: 7px; accent-color: var(--accent); }
+      .directory { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+      .directory-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--muted); padding: 10px 11px; }
+      .submit-row { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+      #status { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
+      #status[data-state="error"] { color: #ff9f9f; }
+      #status[data-state="success"] { color: #7be0bc; }
+      @media (max-width: 980px) { body { min-width: 0; } main { padding: 18px; } .workspace { grid-template-columns: 1fr; } .preview-panel { min-height: auto; } .empty { min-height: 260px; } }
     </style>
   </head>
   <body>
     <main>
-      <h1>Bilibili Media</h1>
-      <form id="media-form">
-        <label>Video URL <input name="url" type="url" required placeholder="https://www.bilibili.com/video/BV..." /></label>
-        <label>Quality <input name="quality" value="1080p" /></label>
-        <label>Output directory grant <input name="grantId" required placeholder="FileGrant id" /></label>
-        <label>Filename <input name="fileName" required value="bilibili-video.mp4" /></label>
-        <label>Tags JSON <textarea name="tags" rows="3" placeholder='{"title":"..."}'></textarea></label>
-        <button type="submit">Create media job</button>
+      <header class="topbar">
+        <div><div class="eyebrow">Bilibili media</div><h1>下载与预览工作台</h1><p class="subtitle">解析 AV / BV / B 站链接，分别选择视频和音频质量。</p></div>
+      </header>
+      <form id="source-form" class="source-form">
+        <input id="source-input" name="url" required placeholder="粘贴 AV、BV 或 B 站视频链接" autocomplete="off">
+        <button class="primary" type="submit">解析媒体</button>
       </form>
-      <p id="status" role="status"></p>
+      <section class="workspace">
+        <section class="preview-panel">
+          <div class="panel-heading"><h2>预览</h2><span id="stream-count" class="eyebrow">待解析</span></div>
+          <div id="preview-empty" class="empty"><div><strong>还没有媒体</strong><span>输入视频编号或链接后开始解析</span></div></div>
+          <div id="media-card" class="media-card" hidden>
+            <div><h3 id="media-title" class="media-title"></h3><div id="media-meta" class="media-meta"></div></div>
+            <video id="video-preview" class="video-preview" controls playsinline></video>
+            <div><div class="eyebrow">音频试听</div><audio id="audio-preview" class="audio-preview" controls></audio></div>
+            <div class="preview-note">预览地址由 B 站接口临时签发，解析后请尽快开始下载。</div>
+          </div>
+        </section>
+        <form id="download-form" class="control-panel">
+          <div class="panel-heading"><h2>下载设置</h2><span id="download-state" class="eyebrow">未就绪</span></div>
+          <div class="field"><label for="video-quality">视频质量</label><select id="video-quality" name="videoQuality" disabled><option>解析后选择</option></select></div>
+          <div class="field"><label for="audio-quality">音频质量</label><select id="audio-quality" name="audioQuality" disabled><option>解析后选择</option></select></div>
+          <div class="field"><label>输出方式</label><div class="choice-row"><label class="choice"><input type="radio" name="mode" value="merge" checked>合并为 MP4</label><label class="choice"><input type="radio" name="mode" value="separate">分别输出</label></div></div>
+          <div class="field"><label for="file-name">文件名</label><input id="file-name" name="fileName" value="bilibili-video.mp4" disabled></div>
+          <div class="field"><label>输出目录</label><div class="directory"><div id="directory-value" class="directory-value">未选择目录</div><button id="choose-directory" type="button">选择目录</button></div></div>
+          <div class="submit-row"><button id="download-button" class="primary" type="submit" disabled>开始下载</button></div>
+          <p id="status" role="status"></p>
+        </form>
+      </section>
     </main>
     <script type="module" src="./ui/main.js"></script>
   </body>

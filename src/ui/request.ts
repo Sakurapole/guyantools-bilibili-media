@@ -2,7 +2,9 @@ import type { BilibiliWorkerRequest } from '../worker';
 
 export interface MediaRequestForm {
   url: string;
-  quality?: string;
+  videoQuality?: string;
+  audioQuality?: string;
+  mode?: 'merge' | 'separate';
   grantId: string;
   fileName: string;
   tags?: Record<string, string | undefined>;
@@ -12,7 +14,9 @@ export function buildMediaRequest(input: MediaRequestForm): Extract<BilibiliWork
   return {
     type: 'download',
     url: input.url.trim(),
-    quality: input.quality?.trim() || undefined,
+    videoQuality: input.videoQuality?.trim() || undefined,
+    audioQuality: input.audioQuality?.trim() || undefined,
+    mode: input.mode ?? 'merge',
     grantId: input.grantId.trim(),
     fileName: input.fileName.trim(),
     tags: input.tags,

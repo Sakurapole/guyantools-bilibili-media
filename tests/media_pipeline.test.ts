@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runMediaPipeline, selectStream } from '../src/domain/media_pipeline';
+import { runMediaPipeline, selectStream, selectStreams } from '../src/domain/media_pipeline';
 
 const media = {
   source: { kind: 'video' as const, bvid: 'BV1ab411c7mD' },
@@ -14,6 +14,30 @@ describe('media pipeline', () => {
   it('selects the highest stream not exceeding the requested quality', () => {
     expect(selectStream(media.streams, '720p').id).toBe('32');
     expect(selectStream(media.streams, '1080p').id).toBe('80');
+  });
+
+  it('selects independent video and audio streams', () => {
+    const selected = selectStreams([
+      ...media.streams,
+      { id: 'audio', kind: 'audio' as const, url: 'https://cdn.example/audio.m4s', mimeType: 'audio/mp4', quality: 'high' },
+    ], '1080p', 'high');
+    expect(selected.video.id).toBe('80');
+    expect(selected.audio.id).toBe('audio');
+  });
+
+  it('downloads both DASH streams and merges them when requested', async () => {
+    const api = {
+      downloads: { direct: vi.fn(async ({ fileName }: { fileName: string }) => `downloads/${fileName}`) },
+      media: { transcode: vi.fn(async () => 'downloads/fixture.mp4') },
+      jobs: { create: vi.fn(async () => ({ id: 'job-merge' })), update: vi.fn(async (_id: string, input: unknown) => ({ id: 'job-merge', ...input })) },
+    };
+    const result = await runMediaPipeline(api, {
+      media: { ...media, streams: [...media.streams, { id: 'audio', kind: 'audio' as const, url: 'https://cdn.example/audio.m4s', mimeType: 'audio/mp4', quality: 'high' }] },
+      videoQuality: '1080p', audioQuality: 'high', mode: 'merge', grantId: 'grant-1', fileName: 'fixture.mp4',
+    });
+    expect(api.downloads.direct).toHaveBeenCalledTimes(2);
+    expect(api.media.transcode).toHaveBeenCalledWith(expect.objectContaining({ options: expect.objectContaining({ additionalInputPaths: [expect.stringContaining('.audio.')] }), outputPath: 'fixture.mp4' }));
+    expect(result.outputPath).toBe('downloads/fixture.mp4');
   });
 
   it('orchestrates direct download, optional media operations, preview, and job completion', async () => {
@@ -40,7 +64,7 @@ describe('media pipeline', () => {
       preview: true,
     });
 
-    expect(api.downloads.direct).toHaveBeenCalledWith({ url: 'https://cdn.example/high.m4s', grantId: 'grant-1', fileName: 'fixture.source.m4s' });
+    expect(api.downloads.direct).toHaveBeenCalledWith({ url: 'https://cdn.example/high.m4s', grantId: 'grant-1', fileName: 'fixture.m4s' });
     expect(api.media.transcode).toHaveBeenCalledWith(expect.objectContaining({ inputGrantId: 'grant-1', inputPath: 'downloads/fixture.m4s' }));
     expect(api.media.writeTags).toHaveBeenCalled();
     expect(api.media.preview).toHaveBeenCalledWith('https://cdn.example/high.m4s', 'video/mp4');
