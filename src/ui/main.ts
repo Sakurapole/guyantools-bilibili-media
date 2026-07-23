@@ -3,7 +3,7 @@ import { BilibiliAuth, SESSION_SECRET_KEY } from '../domain/bilibili_auth.js';
 import { runMediaPipeline } from '../domain/media_pipeline.js';
 import { buildMediaRequest } from './request.js';
 import { MediaSynchronizer } from './media_synchronizer.js';
-import QRCode from 'qrcode';
+import { toQrDataUrl } from './qr_code.js';
 
 const api = window.pluginAPI;
 const sourceForm = document.querySelector<HTMLFormElement>('#source-form');
@@ -81,7 +81,7 @@ async function beginLogin() {
   clearLoginPoll();
   try {
     const qr = await auth.start();
-    loginQr.src = await QRCode.toDataURL(qr.url, { width: 190, margin: 1 });
+    loginQr.src = await toQrDataUrl(qr.url);
     loginDialog.hidden = false;
     renderLogin('waiting');
     loginPollTimer = window.setInterval(() => {

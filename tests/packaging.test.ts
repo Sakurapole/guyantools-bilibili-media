@@ -26,5 +26,8 @@ describe('plugin Git package', () => {
     expect(ui).toContain("from '../domain/media_pipeline.js'");
     expect(ui).toContain("from './request.js'");
     expect(ui).not.toMatch(/from ['"]\.\.\/domain\/bilibili_resolver['"]/);
+    expect(ui).not.toMatch(/from ['"]qrcode['"]/);
+    const qrCode = readFileSync(path.join(root, 'dist/ui/qr_code.js'), 'utf8');
+    expect(qrCode).not.toMatch(/from ['"]qrcode['"]/);
   });
 });
