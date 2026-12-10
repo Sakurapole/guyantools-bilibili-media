@@ -7,9 +7,10 @@ import { describe, expect, it } from 'vitest';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 describe('plugin Git package', () => {
-  it('tracks every manifest entrypoint for a marketplace clone', () => {
+  it('ships a UI-only entrypoint for a marketplace clone', () => {
     const manifest = JSON.parse(readFileSync(path.join(root, 'guyantools.plugin.json'), 'utf8')) as {
-      entry: { ui: string; worker: string };
+      runtime: string;
+      entry: { ui: string; worker?: string };
     };
     const trackedFiles = new Set(
       execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' })
@@ -17,7 +18,9 @@ describe('plugin Git package', () => {
         .split(/\r?\n/),
     );
 
-    expect([...trackedFiles]).toEqual(expect.arrayContaining([manifest.entry.ui, manifest.entry.worker]));
+    expect(manifest.runtime).toBe('ui');
+    expect(manifest.entry.worker).toBeUndefined();
+    expect(trackedFiles.has(manifest.entry.ui)).toBe(true);
   });
 
   it('emits browser-resolvable JavaScript imports for the file:// UI entrypoint', () => {
