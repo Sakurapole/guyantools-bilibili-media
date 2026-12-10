@@ -9,6 +9,7 @@ const dist = path.join(root, 'dist');
 rmSync(dist, { recursive: true, force: true });
 const tsc = path.join(root, 'node_modules', 'typescript', 'bin', 'tsc');
 execFileSync(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: root, stdio: 'inherit' });
+rmSync(path.join(dist, 'worker.js'), { force: true });
 await build({
   entryPoints: [path.join(dist, 'ui', 'qr_code.js')],
   bundle: true,
