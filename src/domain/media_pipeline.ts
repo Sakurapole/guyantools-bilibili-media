@@ -1,7 +1,7 @@
 import type { ResolvedBilibiliMedia, ResolvedBilibiliStream } from './bilibili_resolver.js';
 
 export interface PipelineApi {
-  downloads: { direct(input: { url: string; grantId: string; fileName: string }): Promise<string> };
+  downloads: { direct(input: { url: string; grantId: string; fileName: string; headers?: Record<string, string> }): Promise<string> };
   media?: {
     transcode(input: { inputGrantId: string; inputPath: string; outputGrantId: string; outputPath: string; options?: { audioCodec?: string; videoCodec?: string; format?: string; additionalInputPaths?: string[] } }): Promise<string>;
     writeTags(grantId: string, targetPath: string, tags: Record<string, string | undefined>): Promise<string>;
@@ -85,10 +85,15 @@ export async function runMediaPipeline(api: PipelineApi, input: MediaPipelineInp
       const sourceFileName = `${safeBaseName(input.fileName)}${suffix}${input.mode === 'merge' ? '.source' : ''}.${extensionFor(source.url)}`;
       const maxRetries = Math.max(0, Math.min(3, input.maxRetries ?? 2));
       for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
-        try { return await api.downloads.direct({ url: source.url, grantId: input.grantId, fileName: sourceFileName }); }
+        try { return await api.downloads.direct({ url: source.url, grantId: input.grantId, fileName: sourceFileName, headers: { Referer: 'https://www.bilibili.com/', 'User-Agent': navigator.userAgent } }); }
         catch (error) {
           if (input.signal?.aborted) throw new Error('BILIBILI_PIPELINE_CANCELLED');
-          if (attempt >= maxRetries) throw error;
+          const message = error instanceof Error ? error.message : String(error);
+          if (/NETWORK_PRIVATE_DENIED|PERMISSION_DENIED|PLUGIN_DOWNLOAD_URL_INVALID|PLUGIN_DOWNLOAD_HTTP_ERROR/.test(message) || attempt >= maxRetries) {
+            const host = new URL(source.url).hostname;
+            if (/NETWORK_PRIVATE_DENIED/.test(message)) throw new Error(`${message} [media host: ${host}]`);
+            throw error;
+          }
         }
       }
       throw new Error('BILIBILI_DOWNLOAD_FAILED');

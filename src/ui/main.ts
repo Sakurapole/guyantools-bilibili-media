@@ -50,6 +50,12 @@ function qualityValue(value?: string) {
 
 function displayError(error: unknown) {
   const code = error instanceof Error ? error.message : 'BILIBILI_API_ERROR';
+  const privateAddress = code.match(/PLUGIN_NETWORK_PRIVATE_DENIED:\s*([^\s]+)\s+resolved to blocked address\s+([^\s]+)/);
+  if (privateAddress) {
+    setStatus(`网络安全拦截：媒体域名 ${privateAddress[1]} 解析到了保留地址 ${privateAddress[2]}。如果 Mihomo 使用 Fake-IP，请将 +.${privateAddress[1]} 加入 dns.fake-ip-filter 并重载配置。`, 'error');
+    console.error('[Bilibili Media] blocked media host', { hostname: privateAddress[1], address: privateAddress[2] });
+    return;
+  }
   const messages: Record<string, string> = {
     BILIBILI_AUTH_REQUIRED: 'B 站接口要求登录，请先在浏览器完成登录后重试。',
     BILIBILI_URL_INVALID: '请输入有效的 AV、BV 或 B 站视频链接。',
@@ -115,15 +121,46 @@ async function updatePreview() {
     videoElement.pause();
     audioElement.pause();
     const [videoPreview, audioPreview] = await Promise.all([
-      api.media.preview(video.url, video.mimeType, { Referer: 'https://www.bilibili.com/' }, await credentialFor(video.url)),
-      api.media.preview(audio.url, audio.mimeType, { Referer: 'https://www.bilibili.com/' }, await credentialFor(audio.url)),
+      api.media.preview(video.url, video.mimeType, { Referer: 'https://www.bilibili.com/', 'User-Agent': navigator.userAgent }, await credentialFor(video.url)),
+      api.media.preview(audio.url, audio.mimeType, { Referer: 'https://www.bilibili.com/', 'User-Agent': navigator.userAgent }, await credentialFor(audio.url)),
     ]);
+    console.info('[Bilibili Media] preview sources', {
+      videoHost: new URL(video.url).hostname,
+      audioHost: new URL(audio.url).hostname,
+      videoProxy: videoPreview.url,
+      audioProxy: audioPreview.url,
+    });
+    const waitForMetadata = (element: HTMLMediaElement, label: string) => new Promise<void>((resolve, reject) => {
+      if (element.readyState >= HTMLMediaElement.HAVE_METADATA) { resolve(); return; }
+      let timer = 0;
+      const cleanup = () => {
+        element.removeEventListener('loadedmetadata', onLoaded);
+        element.removeEventListener('error', onError);
+        window.clearTimeout(timer);
+      };
+      const onLoaded = () => { cleanup(); resolve(); };
+      const onError = () => {
+        const mediaError = element.error;
+        const message = `${label} preview failed (media error ${mediaError?.code ?? 'unknown'})`;
+        console.error('[Bilibili Media] preview load failed', { label, code: mediaError?.code, networkState: element.networkState, readyState: element.readyState });
+        cleanup();
+        reject(new Error(message));
+      };
+      timer = window.setTimeout(() => { cleanup(); reject(new Error(`${label} preview timed out`)); }, 20_000);
+      element.addEventListener('loadedmetadata', onLoaded, { once: true });
+      element.addEventListener('error', onError, { once: true });
+    });
+    videoElement.removeAttribute('src');
+    audioElement.removeAttribute('src');
+    videoElement.load();
+    audioElement.load();
+    const videoLoaded = waitForMetadata(videoElement, 'Video');
+    const audioLoaded = waitForMetadata(audioElement, 'Audio');
     videoElement.src = videoPreview.url;
     audioElement.src = audioPreview.url;
-    await Promise.all([
-      new Promise<void>(resolve => videoElement.addEventListener('loadedmetadata', () => resolve(), { once: true })),
-      new Promise<void>(resolve => audioElement.addEventListener('loadedmetadata', () => resolve(), { once: true })),
-    ]);
+    videoElement.load();
+    audioElement.load();
+    await Promise.all([videoLoaded, audioLoaded]);
     videoElement.currentTime = Math.min(resumeAt, Number.isFinite(videoElement.duration) ? videoElement.duration : resumeAt);
     audioElement.currentTime = Math.min(resumeAt, Number.isFinite(audioElement.duration) ? audioElement.duration : resumeAt);
     if (shouldResume) await videoElement.play();

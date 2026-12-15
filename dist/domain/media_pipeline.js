@@ -58,13 +58,18 @@ export async function runMediaPipeline(api, input) {
             const maxRetries = Math.max(0, Math.min(3, input.maxRetries ?? 2));
             for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
                 try {
-                    return await api.downloads.direct({ url: source.url, grantId: input.grantId, fileName: sourceFileName });
+                    return await api.downloads.direct({ url: source.url, grantId: input.grantId, fileName: sourceFileName, headers: { Referer: 'https://www.bilibili.com/', 'User-Agent': navigator.userAgent } });
                 }
                 catch (error) {
                     if (input.signal?.aborted)
                         throw new Error('BILIBILI_PIPELINE_CANCELLED');
-                    if (attempt >= maxRetries)
+                    const message = error instanceof Error ? error.message : String(error);
+                    if (/NETWORK_PRIVATE_DENIED|PERMISSION_DENIED|PLUGIN_DOWNLOAD_URL_INVALID|PLUGIN_DOWNLOAD_HTTP_ERROR/.test(message) || attempt >= maxRetries) {
+                        const host = new URL(source.url).hostname;
+                        if (/NETWORK_PRIVATE_DENIED/.test(message))
+                            throw new Error(`${message} [media host: ${host}]`);
                         throw error;
+                    }
                 }
             }
             throw new Error('BILIBILI_DOWNLOAD_FAILED');

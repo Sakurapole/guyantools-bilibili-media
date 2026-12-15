@@ -9,7 +9,7 @@ declare global {
       files: {
         pickDirectoryGrant(): Promise<{ id: string; rootPath: string } | null>;
       };
-      downloads: { direct(input: { url: string; grantId: string; fileName: string }): Promise<string> };
+      downloads: { direct(input: { url: string; grantId: string; fileName: string; headers?: Record<string, string> }): Promise<string> };
       jobs: {
         create(kind: string, input: unknown, parentJobId?: string): Promise<{ id: string }>;
         update(id: string, input: unknown): Promise<unknown>;
